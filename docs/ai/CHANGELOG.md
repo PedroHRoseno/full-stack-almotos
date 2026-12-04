@@ -2,6 +2,12 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — WhatsApp: lista de motos sai com a foto da primeira
+
+- **Arquivos modificados:** `almotos-ai/src/chat/{runtime,system-prompt}.ts`, `almotos-ai-bot/app/services/chatwoot_chat_service.py`, `almotos-ai-bot/tests/test_reply_delivery.py` (novo).
+- **Por que:** a foto chama mais atenção que o link. O `searchInventory` já traz a capa (`imageUrl`) de cada moto, então o `almotos-ai` anexa a capa da moto cujo `catalogUrl` aparece primeiro na resposta, sem outra chamada de tool nem decisão do modelo. Só vale no WhatsApp e quando a resposta não trouxe outras fotos (`getVehiclePhotos` continua para quando o cliente pede mais fotos). O bot já mandava o texto como legenda da primeira foto. Como a legenda do WhatsApp vai até 1024 caracteres, texto maior agora sai antes, sozinho, e a foto vai sem legenda.
+- **Validação:** `tsc` limpo, 14 testes do bot passando (2 novos para a legenda). Sem teste numa conversa real.
+
 ## 2026-12-04 — IA: template de motos no WhatsApp mais curto e com pergunta no fim
 
 - **Arquivos modificados:** `almotos-ai/src/chat/system-prompt.ts`.
