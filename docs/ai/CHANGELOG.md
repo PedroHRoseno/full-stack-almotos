@@ -2,6 +2,12 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — Bot: espera o áudio chegar no S3 antes de desistir
+
+- **Arquivos modificados:** `almotos-ai-bot/app/services/chatwoot_client.py`, `almotos-ai-bot/tests/test_audio_transcription.py`.
+- **Por que:** no primeiro teste real, o Chatwoot disparou o webhook antes de terminar de subir o áudio no S3. O download recebeu 404 e o bot passou a conversa para o vendedor, embora o arquivo existisse segundos depois. Agora `download_media` tenta de novo em 403/404 (S3 sem o objeto ainda), com esperas de 1, 2, 3 e 4 s (~10 s no total). Outros erros falham na hora, como antes. Cada tentativa refaz o pedido ao Chatwoot e recebe um redirect novo.
+- **Validação:** 3 testes novos (404→403→200 baixa, 404 contínuo desiste após 4 tentativas, 500 não repete). 12 testes do bot passando.
+
 ## 2026-12-04 — Bot: responde mensagens de voz (transcrição de áudio)
 
 - **Arquivos modificados:**
