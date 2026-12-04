@@ -2,6 +2,12 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — Campanhas: tema visual de Natal no seletor
+
+- **Arquivos modificados:** `almotos-backend/src/almotos_backend/{models,schemas}/promotion.py`, `almotos-backend/tests/test_promotions.py`, `almotos-front/src/app/campanhas/page.tsx`, `almotos-front/src/types/index.ts`, `almotos-catalog/src/lib/campaign.ts`, `almotos-catalog/src/components/{campaign-banner,promo-price,vehicle-card,snowflake}.tsx` (`snowflake` novo), `almotos-catalog/src/app/globals.css`.
+- **Por que:** a loja vai rodar a campanha de Natal (kit em `system-design-almotos/campanhas/natal/`) e precisa escolhê-la no painel como fez com a Black November. O backend aceita o tema `NATAL` (sem migração, a coluna é texto). O painel ganha a opção "Natal (vermelho com neve e branco)". No catálogo, o tema traz a faixa do topo no vermelho da marca com a textura de neve, o floco de 6 braços e uma linha branca. O selo das motos fica vermelho com neve, contorno branco e floco, e os cards em promoção ganham aro vermelho e branco. O brilho do topo leva uma neve sutil. Sem dourado e sem verde natalino, como manda o kit. Se o rótulo já tem "Natal", o título não repete a palavra.
+- **Validação:** 6 testes de campanha do backend passando (1 caso novo com `NATAL`). `tsc` limpo no painel e no catálogo, e `eslint` limpo no catálogo. Faixa, selo e cards conferidos no catálogo QA com uma campanha de teste. O seletor do painel não foi aberto no navegador porque a tela exige login.
+
 ## 2026-12-04 — WhatsApp: lista de motos sai com a foto da primeira
 
 - **Arquivos modificados:** `almotos-ai/src/chat/{runtime,system-prompt}.ts`, `almotos-ai-bot/app/services/chatwoot_chat_service.py`, `almotos-ai-bot/tests/test_reply_delivery.py` (novo).
