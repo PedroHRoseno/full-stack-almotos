@@ -2,6 +2,38 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — App mobile 0.3.0: Consultor Yuki, login salvo, atualização automática e nova ficha da moto
+
+- **Arquivos modificados:**
+  - Backend: `alembic/versions/019_device_sessions.py`, `src/almotos_backend/{models/device_session,services/device_sessions,services/mobile_release,routers/mobile,routers/assistant_chat}.py` (novos), `routers/auth.py`, `schemas/auth.py`, `security/middleware.py`, `services/users.py`, `config.py`, `main.py`, `routers/__init__.py`, `models/__init__.py`, `tests/{test_device_sessions,test_mobile_release,test_assistant_chat_proxy}.py`.
+  - Mobile: `app/(tabs)/yuki.tsx`, `app/yuki/conversas.tsx`, `src/copilot/*`, `src/components/copilot/*`, `src/components/update-prompt.tsx`, `src/lib/updates.ts`, `assets/consultor-yuki.webp` (novos); `app/veiculo/[ref]/index.tsx`, `app/(tabs)/{_layout,mais}.tsx`, `app/_layout.tsx`, `src/auth/AuthContext.tsx`, `src/lib/{api,auth-storage,query}.ts`, `src/contracts/types.ts`, `app.json` (0.3.0, versionCode 4, `REQUEST_INSTALL_PACKAGES`), `package.json` (`expo-intent-launcher`), `.github/workflows/release-apk.yml`, `__tests__/{auth-refresh,copilot,updates}.test.ts`.
+  - Painel: o Copiloto virou "Consultor Yuki" (foto, nome no menu, cabeçalho da aba com o que ele faz). `almotos-ai`: o prompt se apresenta como Consultor Yuki.
+  - Governança: `docs/ai/CLAUDE.md` (ADR-006 com o caminho do app), `SISTEMA_ALMOTOS_ATUAL.md`.
+- **Por que:**
+  - **Login salvo:** no pátio, cair o login a cada 24 h atrapalha. O login com `device` devolve um refresh token sem expiração (só o SHA-256 vai para `device_sessions`); `POST /api/auth/refresh` devolve um JWT novo com o papel atual. O JWT continua curto, então o RBAC e a troca de papel seguem valendo. Sair da conta (`/api/auth/logout`), trocar a senha (própria ou pelo admin) ou apagar o usuário revoga as sessões. Sem rede, o app não desloga. Logins de versões antigas precisam entrar uma vez de novo.
+  - **Atualização automática:** o repo do app é privado, então o SoR lê a última Release (`MOBILE_RELEASES_TOKEN`, só leitura) e devolve um link temporário do APK. O app checa ao abrir e ao voltar (no máximo a cada 6 h), baixa e abre o instalador. O `release-apk.yml` falha se a tag não for igual à versão do `app.json`, para o app não pedir atualização em loop.
+  - **Yuki no app:** o app não guarda segredo, então conversa por `POST /assistant/chat` do SoR, que repassa ao `almotos-ai` com a `INTERNAL_API_KEY` e o JWT do usuário e devolve o stream como veio. O app lê o stream com `expo/fetch` e um decodificador UTF-8 próprio, desenha o Markdown (tabelas roláveis, placas abrem a ficha) e tem conversas salvas, confirmação de placa paga e feedback. FINANCE não vê a aba.
+  - **Ficha da moto:** galeria em página inteira com contador, título pelo modelo (não "Sem placa"), selos de placa/ano/km/cor/vitrine, card de preço com FIPE, custo total, margem e campanha (o "de" só aparece riscado quando comprovado, como no painel), ações em grupos e atalho "Perguntar ao Yuki".
+- **Validação:** `pytest` 290 passando (13 novos), migração 019 com upgrade/downgrade. Mobile: `tsc` limpo, `eslint` sem erros, `jest` 22 passando. O app não foi aberto num aparelho antes do APK 0.3.0.
+
+## 2026-12-04 — Copiloto: chat interno de IA no painel (ADR-006)
+
+- **Arquivos modificados:**
+  - Governança: `docs/ai/CLAUDE.md` (ADR-006), `docs/PLANO_COPILOTO.md`, `SISTEMA_ALMOTOS_ATUAL.md`, `.github/workflows/ci-cd.yml` (`npm test` no job do `almotos-ai`).
+  - Backend: `alembic/versions/018_assistant.py`, `src/almotos_backend/{models/assistant,models/__init__,schemas/assistant,services/assistant,services/assistant_insights,routers/assistant,routers/__init__,main,config}.py`, `tests/{test_assistant,test_assistant_insights}.py`.
+  - `almotos-ai`: `src/internal/{runtime,model,mock-model,system-prompt,sor-client,sanitize,dates}.ts`, `src/internal/tools/{index,handlers,schemas}.ts`, `src/index.ts`, `src/config.ts`, `test/*`, `evals/{copiloto.jsonl,run-evals.ts}`, `package.json` (`@ai-sdk/anthropic`, `vitest`), `.env.example`, `README.md`.
+  - Painel: `src/app/copiloto/page.tsx`, `src/app/api/copiloto/chat/route.ts`, `src/components/copilot/{conversation-list,message,markdown}.tsx`, `src/lib/{copilot,api,roles}.ts`, `src/components/layout/app-sidebar.tsx`, `src/app/guia/page.tsx`, `package.json` (`ai`, `react-markdown`, `remark-gfm`), `.env.example`.
+- **Por que:**
+  - **Objetivo:** o dono e os atendentes perguntam em português ("quais motos priorizar?", "preço de uma Fan 2014?", "onde tenho espaço para desconto?") e recebem os números do sistema, com as conversas salvas.
+  - **Arquitetura:** o painel chama o BFF `/api/copiloto/chat`, que repassa ao `almotos-ai` (`POST /v1/internal/chat`) com a `INTERNAL_API_KEY` e o JWT do usuário. Cada tool chama o SoR com esse JWT, então o RBAC existente vale (FINANCE recebe 403). As tools internas ficam em `src/internal/` e não entram no MCP; um teste garante o isolamento.
+  - **Cálculo no SoR:** `GET /assistant/insights/stock` reaproveita o relatório de precificação e soma placa, campanha ativa, `priorityScore` (0-100, pesos 40 dias parada / 25 acima da FIPE / 20 capital parado / 15 pouca procura) e `discountRoom` = preço de hoje − max(custo × (1 + `ASSISTANT_MIN_MARGIN_PCT`, padrão 8%), piso da campanha). `GET /assistant/insights/sales-history` resume vendas e trocas de um modelo. O modelo só explica esses números.
+  - **Conversas:** migração `018_assistant` cria `assistant_conversations` e `assistant_messages` (resumo das tools, modelo, tokens, feedback). CRUD em `/assistant/conversations` sempre do usuário do JWT; conversa de outro usuário responde 404. Apagar é soft delete. `GET /assistant/usage/today` soma os tokens do dia da loja (UTC-3) para o limite diário (`COPILOT_DAILY_TOKENS`).
+  - **Placa paga:** a tool `consultarPlaca` só chama `POST /plates/lookup` se o painel mandar `confirmedPlate` igual à placa, o que só acontece no clique do botão de confirmação. Antes, `buscarMotoDaLoja` procura no cadastro (grátis).
+  - **Privacidade:** toda resposta do SoR passa por um sanitizador (remove chaves de documento, telefone, e-mail, endereço, dono, parceiro, chassi, Renavam e mascara CPF/CNPJ/telefone/e-mail em textos).
+  - **Modelo:** `COPILOT_PROVIDER` (`openai`, `anthropic` ou `mock`) e `COPILOT_MODEL`, separados do modelo da pré-venda. O `mock` responde por palavras-chave para testar a tela no QA sem chave. A escolha do modelo real fica para `npm run eval` (30 casos: ferramenta, números com fonte, ambiguidade, segurança e "sem dado").
+  - **Liberação:** `NEXT_PUBLIC_COPILOT_ENABLED` (`admin` na primeira semana, depois `true`). FINANCE nunca vê.
+- **Validação:** `pytest` 277 passando (19 novos). `vitest` 31 passando no `almotos-ai`; `tsc` limpo. Painel: `tsc`, `lint` (só avisos antigos) e `next build` ok. Migração 018 testada com upgrade/downgrade/upgrade num SQLite carimbado em 017.
+
 ## 2026-12-04 — Campanhas: tema visual de Natal no seletor
 
 - **Arquivos modificados:** `almotos-backend/src/almotos_backend/{models,schemas}/promotion.py`, `almotos-backend/tests/test_promotions.py`, `almotos-front/src/app/campanhas/page.tsx`, `almotos-front/src/types/index.ts`, `almotos-catalog/src/lib/campaign.ts`, `almotos-catalog/src/components/{campaign-banner,promo-price,vehicle-card,snowflake}.tsx` (`snowflake` novo), `almotos-catalog/src/app/globals.css`.

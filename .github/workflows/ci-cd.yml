@@ -303,6 +303,10 @@ jobs:
       - name: Typecheck / build
         run: npm run build
 
+      # Copiloto (ADR-006): tools internas, sanitizador, runtime com modelo simulado e isolamento do MCP.
+      - name: Testes (vitest)
+        run: npm test
+
   ci-bot:
     name: CI · almotos-ai-bot (FastAPI)
     needs: changes

@@ -59,6 +59,16 @@ Para manter a integridade e segurança do sistema, as seguintes decisões (ADRs)
 - Antes de iniciar o planejamento de uma nova feature, o agente **SHOULD** ler este changelog para restaurar seu contexto.
 - Cada entrada no log **MUST** conter: Data (YYYY-MM-DD), Arquivos modificados e um breve 'Por que' (A justificativa arquitetural da mudança).
 
+### ADR-006: Perfil Interno de IA (Copiloto do painel)
+- **Decisão:** Existe um segundo perfil de IA, só para operadores autenticados do painel (ADMIN/USER): o Copiloto (`/copiloto`). Ele vive no `almotos-ai`, em `src/internal/`, e é exposto em `POST /v1/internal/chat`. O perfil público (catálogo/WhatsApp) não muda.
+- **Guardrails:**
+  - O `/v1/internal/chat` **MUST** exigir `x-internal-api-key` (só o BFF do painel e o SoR a conhecem; o app mobile entra por `POST /assistant/chat` do SoR, que repassa com a chave) e o JWT do usuário. O `almotos-ai` **MUST** repassar esse JWT em toda chamada ao SoR e **MUST NOT** usar token fixo de serviço; o RBAC do backend decide o que cada perfil vê. FINANCE não usa o Copiloto.
+  - As tools internas **MAY** devolver custo, margem e placa. Elas **MUST NOT** devolver CPF/CNPJ, telefone, e-mail ou endereço de contato, e toda resposta do SoR **MUST** passar pelo sanitizador antes de chegar ao modelo.
+  - As tools internas **MUST NOT** ser registradas no MCP nem importadas por `src/tools/` (público). O painel continua sem passar pelo MCP.
+  - As tools internas **MUST** ser read-only. Consulta paga (placa) **MUST** ser confirmada pelo operador na interface, nunca executada pelo modelo.
+  - Métricas de decisão (prioridade de venda, espaço para desconto) **MUST** ser calculadas no SoR (`/assistant/insights/*`), de forma determinística e testada. O modelo só apresenta e explica; preço só muda pela ficha da moto.
+  - Conversas são gravadas pelo SoR (`/assistant/*`, tabelas `assistant_conversations`/`assistant_messages`), mantendo a ADR-001.
+
 ---
 
 ## 4. Agentic Workflow (Instruções de Execução)

@@ -51,6 +51,7 @@ O sistema é o **ERP + vitrine + pré-vendas por IA** da loja. Ele cobre:
 - Consulta por placa (Simples API) em `/consulta-placa` e no botão "Buscar pela placa" do form de moto: preenche marca, modelo, anos, cor (hex), combustível e cilindrada e sugere o modelo FIPE. O saldo pré-pago fica sempre visível, com alertas LOW/EMPTY, e sem saldo o cadastro segue manual.
 - Gestão de usuários internos (ADMIN).
 - Tema claro/escuro; identidade vermelha `#eb0b0b`.
+- **Copiloto** (`/copiloto`, ADR-006): chat de IA interno para ADMIN/USER, com conversas salvas por usuário (`assistant_conversations`/`assistant_messages`). Responde prioridade de venda, motos paradas, espaço para desconto, FIPE, histórico de vendas, placa (paga, com confirmação no painel) e resumo financeiro. Só lê; prioridade e desconto são calculados no SoR (`GET /assistant/insights/*`). Liberação por `NEXT_PUBLIC_COPILOT_ENABLED` (`true` | `admin`).
 
 **Catálogo (`almotoscaruaru.com.br` + `catalogo.almotoscaruaru.com.br`)**
 
@@ -62,8 +63,10 @@ O sistema é o **ERP + vitrine + pré-vendas por IA** da loja. Ele cobre:
 **App de pátio (`almotos-mobile`, APK Android)**
 
 - Expo SDK 53 + Expo Router; login JWT no `expo-secure-store`; fala direto com a REST do SoR (não passa pelo MCP).
+- Login salvo: o login do app manda o nome do aparelho e recebe um refresh token (tabela `device_sessions`, só o hash). Quando o JWT vence, o app pega outro em `POST /api/auth/refresh`; sair da conta, trocar a senha ou apagar o usuário revoga.
 - Placa + saldo, estoque, vitrine, fotos com recorte nativo 4:3 e upload em lote, compra/venda/troca, contatos (ViaCEP), custos, caixa, leads (WhatsApp), recibo/contrato em PDF.
-- APK assinado gerado no GitHub Actions do próprio repo (`release-apk.yml`) e anexado à Release.
+- Consultor Yuki (aba própria, ADR-006): `app → POST /assistant/chat (SoR) → almotos-ai /v1/internal/chat`; o SoR põe a `INTERNAL_API_KEY` (`ALMOTOS_AI_URL` no backend).
+- APK assinado gerado no GitHub Actions do próprio repo (`release-apk.yml`) e anexado à Release. Atualização automática: o app consulta `GET /api/mobile/release` (o SoR lê a última Release com `MOBILE_RELEASES_TOKEN`) e baixa o APK por um link temporário. A tag precisa ser igual à versão do `app.json`.
 
 **WhatsApp (caminho de produção)**
 
@@ -107,6 +110,8 @@ Fluxo obrigatório de IA (ADR-001 / ADR-003):
 `Cliente → Chatwoot ou catálogo → interface thin → almotos-ai → tools MCP → GET /api/public/vehicles no SoR → PostgreSQL`
 
 O painel **MUST NOT** passar pelo MCP. Catálogo e bot **MUST NOT** chamar OpenAI nem o banco.
+
+Copiloto (ADR-006): `Painel /copiloto → BFF /api/copiloto/chat (INTERNAL_API_KEY) → almotos-ai POST /v1/internal/chat → tools internas com o JWT do usuário → SoR (/assistant/*, /reports, /fipe, /vehicles, /plates)`. As tools internas não entram no MCP.
 
 ### 2.2 Padrão arquitetural
 
@@ -158,7 +163,7 @@ O volume local do Compose **não cria tabelas**. Precisa de dump de produção (
 | **Brasil API (FIPE)** | `almotos-backend` | Proxy autenticado, tipo `motos`, timeout 2,5 s, cache in-memory 6 h; falha não bloqueia cadastro |
 | **Simples API (placa)** | `almotos-backend` | `POST /v1/vehicle/plate` (R$ 0,10 por consulta, cobrada também no 404) e `GET /v1/billing/balance` (grátis). Token `SIMPLES_API_TOKEN` só no SoR; cache por placa de 24 h; timeout 8 s; erro e saldo zero viram `outcome`, sem bloquear o cadastro. Também `POST /v1/ocr/plate` (R$ 0,05 por leitura; só lê, a consulta segue pelo `/v1/vehicle/plate` com o cache). Rotas `POST /plates/lookup`, `POST /plates/ocr`, `GET /plates/balance` (ADMIN/USER) |
 | **ViaCEP** | `almotos-front` (browser), `almotos-mobile` | Autocomplete de endereço no contato |
-| **OpenAI** | **somente** `almotos-ai` | `gpt-4o-mini` (default via `OPENAI_MODEL`); tool calling (Vercel AI SDK) |
+| **OpenAI** | **somente** `almotos-ai` | `gpt-4o-mini` (default via `OPENAI_MODEL`); tool calling (Vercel AI SDK). Copiloto: `COPILOT_PROVIDER`/`COPILOT_MODEL` (openai, anthropic ou mock no QA) |
 | **Chatwoot** | `almotos-ai-bot` | Caixa omnichannel; AgentBot webhook + REST (mensagens, anexos, `toggle_status`) |
 | **Meta Cloud API** | Via Chatwoot (prod); rota direta `/webhook` no bot é **legado** | Entrega WhatsApp |
 | **Evolution API v2** | `almotos-ai-bot` | **Legado/fallback**; inbound **ignorado** se Chatwoot estiver configurado |
@@ -180,7 +185,8 @@ Nome histórico: a env `KOTLIN_BASE_URL` no `almotos-ai` e no catálogo **aponta
 | **ADR-003** | Prompts e tools só no `almotos-ai`. Catálogo/bot não chamam LLM. |
 | **ADR-004** | Inputs das tools validados com Zod. |
 | **ADR-005** | Mudança de contrato/arquitetura vai para `docs/ai/CHANGELOG.md`. |
-| Financeiro | IA **não** calcula desconto, entrada, parcela nem preço à vista. |
+| **ADR-006** | Perfil interno de IA (Copiloto): JWT do usuário em toda tool, sem dados de contato, read-only, placa paga só com confirmação, métricas calculadas no SoR. |
+| Financeiro | IA **não** calcula desconto, entrada, parcela nem preço à vista para o cliente. No Copiloto, o espaço para desconto vem calculado do SoR; preço só muda na ficha da moto. |
 
 ### 2.7 Domínios de produção
 
@@ -285,6 +291,7 @@ almotos-ai/src/
 ├── chat/system-prompt.ts      # regras de pré-venda
 ├── chat/memory.ts             # Redis ou Map
 ├── chat/whatsapp-format.ts    # Markdown → texto puro + URLs de foto
+├── internal/                  # Copiloto (ADR-006): runtime, prompt, tools internas, sanitizador
 ├── tools/                     # searchInventory, getVehiclePhotos, handoffToSeller
 ├── inventory/kotlin-client.ts # HTTP SoR + cache + slug
 └── contracts/public-vehicle.ts
