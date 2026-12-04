@@ -2,6 +2,12 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — IA: template de motos no WhatsApp mais curto e com pergunta no fim
+
+- **Arquivos modificados:** `almotos-ai/src/chat/system-prompt.ts`.
+- **Por que:** no teste real, o nome da moto saiu em itálico e o separador `---` apareceu literal. O Chatwoot trata `*texto*` como itálico do Markdown e converte para `_texto_` no WhatsApp, então o negrito passa a ser `**texto**`. Separadores ficam proibidos. O template ganha 🏍️ no nome, `✨` sem "Detalhe:" e `🔗 Ver fotos:`. Com 2 ou mais motos, uma frase diz o que diferencia cada uma, só com dados do JSON. A lista termina com uma pergunta que avança a venda, em vez de "estou à disposição". Um cumprimento solto recebe uma apresentação da AL Motos. Fotos continuam só a pedido do cliente (regra de certeza absoluta do modelo).
+- **Validação:** `tsc` limpo. O negrito com `**` depende da conversão do Chatwoot e precisa ser conferido numa conversa real.
+
 ## 2026-12-04 — Bot: espera o áudio chegar no S3 antes de desistir
 
 - **Arquivos modificados:** `almotos-ai-bot/app/services/chatwoot_client.py`, `almotos-ai-bot/tests/test_audio_transcription.py`.
