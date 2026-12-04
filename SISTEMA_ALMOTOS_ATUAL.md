@@ -582,6 +582,7 @@ O client do admin ainda declara métodos Kotlin antigos (`/sales/search`, `/sale
 | GET | `/v1/inventory/:slug` | detalhe ou 404 |
 | GET | `/v1/campaign` | campanha ativa do SoR (`PublicCampaign` ou `null`), para o tema do catálogo |
 | POST | `/v1/chat` | agent runtime |
+| POST | `/v1/transcribe` | transcrição de áudio do WhatsApp para o bot. Corpo = bytes do áudio, `Content-Type` = mime. Exige `x-internal-api-key` = `INTERNAL_API_KEY`. Devolve `{ text }`; 413 acima de `TRANSCRIBE_MAX_BYTES`, 415 formato não suportado |
 | ALL | `/mcp` | MCP Streamable HTTP |
 
 **Body `/v1/chat`**
@@ -648,7 +649,9 @@ Middleware: hostname `catalogo.almotoscaruaru.com.br` reescreve `/` para `/estoq
 
 Chatwoot: ACK 200 imediato; worker espera `CHATWOOT_DEBOUNCE_SECONDS` (4s), junta textos do mesmo `conversation_id`, chama `/v1/chat` com `threadId=chatwoot:{id}`.
 
-Filtros anti-loop: ignora outgoing, evento ≠ `message_created`, conversa já `open` (humano), sender `user/agent/agent_bot`, mídia sem caption, dedup por fingerprint (TTL 180s).
+Filtros anti-loop: ignora outgoing, evento ≠ `message_created`, conversa já `open` (humano), sender `user/agent/agent_bot`, mídia sem caption (exceto áudio), dedup por fingerprint (TTL 180s).
+
+Áudio (mensagem de voz): o bot baixa o anexo do próprio Chatwoot (host de `CHATWOOT_BASE_URL` ou `CHATWOOT_MEDIA_HOSTS`), manda para `almotos-ai` `/v1/transcribe` (`gpt-4o-mini-transcribe`, dica de vocabulário com as motos do estoque), deixa a transcrição em nota privada e junta o texto ao buffer como `[áudio transcrito] ...`, com a legenda se houver. Se o download ou a transcrição falharem, ou o áudio passar de `TRANSCRIBE_MAX_BYTES` (2 MB), o bot avisa o cliente, passa a conversa ao vendedor e deixa o motivo em nota privada.
 
 ---
 
@@ -778,6 +781,9 @@ Login → `POST /api/proxy/api/auth/login` → `localStorage` (`auth_token`, `au
 | `KOTLIN_BASE_URL` | base do SoR FastAPI (nome histórico) |
 | `OPENAI_API_KEY` | obrigatória para `/v1/chat` |
 | `OPENAI_MODEL` | default `gpt-4o-mini` |
+| `OPENAI_TRANSCRIBE_MODEL` | default `gpt-4o-mini-transcribe` (`/v1/transcribe`) |
+| `TRANSCRIBE_MAX_BYTES` | default 2097152 (2 MB) |
+| `INTERNAL_API_KEY` | lista de espera no SoR e autenticação de `/v1/transcribe` (mesmo valor no bot) |
 | `CATALOG_PUBLIC_URL` | links `catalogUrl` / CTA |
 | `SELLER_1_PHONE` | presente no config; **não usada** no código atual (handoff same-thread) |
 | `SELLER_2_PHONE` | idem |
@@ -817,6 +823,9 @@ Não usar `NEXT_PUBLIC_API_BASE_URL` (nome antigo, o código não lê).
 | `CHATWOOT_API_TOKEN` | produção |
 | `CHATWOOT_ACCOUNT_ID` | default 1 |
 | `CHATWOOT_DEBOUNCE_SECONDS` | default 4 |
+| `CHATWOOT_MEDIA_HOSTS` | opcional — hosts extras (CSV) de onde o bot baixa áudio, além do host de `CHATWOOT_BASE_URL` |
+| `TRANSCRIBE_MAX_BYTES` | default 2097152; áudio maior vai ao vendedor sem transcrever |
+| `INTERNAL_API_KEY` | lista de espera e `/v1/transcribe` no `almotos-ai` (mesmo valor nos dois) |
 | `WHATSAPP_VERIFY_TOKEN` | legado Meta GET `/webhook` |
 | `WHATSAPP_ACCESS_TOKEN` | legado Graph API |
 | `WHATSAPP_PHONE_NUMBER_ID` | legado |

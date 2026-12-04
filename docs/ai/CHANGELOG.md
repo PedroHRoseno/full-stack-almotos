@@ -2,6 +2,19 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — Bot: responde mensagens de voz (transcrição de áudio)
+
+- **Arquivos modificados:**
+  - IA: `almotos-ai/src/chat/transcribe.ts` (novo), `almotos-ai/src/{index,config}.ts`, `almotos-ai/src/chat/system-prompt.ts`, `almotos-ai/{README.md,.env.example}`.
+  - Bot: `almotos-ai-bot/app/models/chatwoot.py`, `almotos-ai-bot/app/routes/chatwoot.py`, `almotos-ai-bot/app/services/{chatwoot_chat_service,chatwoot_client,almotos_ai_client}.py`, `almotos-ai-bot/app/config.py`, `almotos-ai-bot/tests/test_audio_transcription.py` (novo), `almotos-ai-bot/{requirements-dev.txt,RAILWAY.md,.env.example}`.
+  - Raiz: `SISTEMA_ALMOTOS_ATUAL.md`, `docs/ai/CHANGELOG.md`.
+- **Por que:** áudio sem legenda era descartado e o cliente ficava sem resposta até um vendedor abrir o Chatwoot. A Cloud API da Meta não manda a transcrição do WhatsApp (ela só existe no app de quem recebe), então a transcrição é nossa.
+  - **Fluxo:** o bot baixa o áudio do Chatwoot (só do host do Chatwoot, porque o webhook não é assinado) e chama `POST /v1/transcribe` no `almotos-ai`, que é o único com a chave da OpenAI. A rota exige `INTERNAL_API_KEY`, porque gasta crédito. Modelo `gpt-4o-mini-transcribe` em português, com os nomes das motos do estoque como dica de vocabulário. O texto entra no buffer como `[áudio transcrito] ...` (com a legenda, se houver) e segue o fluxo normal. A transcrição fica em nota privada para o vendedor.
+  - **Falha:** download, transcrição vazia, erro da OpenAI ou áudio acima de 2 MB → o bot avisa o cliente que um vendedor vai ouvir, passa a conversa para humano e deixa o motivo em nota privada.
+  - **Prompt:** regra no canal WhatsApp para tratar `[áudio transcrito]` como fala do cliente, sem comentar a transcrição, e pedir para repetir por escrito se estiver ininteligível.
+  - **Custo:** cerca de US$ 0,003 por minuto de áudio (estimativa, não conferida na tabela da OpenAI).
+  - **Validação:** 9 testes novos do bot (pytest, com Chatwoot e IA falsos) passando. `tsc` limpo no `almotos-ai`. A rota testada localmente: 401 sem chave ou com chave errada, 415 formato, 413 tamanho, 400 vazio, e a chamada chega na OpenAI (401 com chave falsa). Sem teste ponta a ponta com áudio real (precisa da chave de produção).
+
 ## 2026-12-04 — Catálogo: fontes no repositório (build do CI quebrava no next/font/google)
 
 - **Arquivos modificados:**
