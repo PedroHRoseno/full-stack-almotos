@@ -2,6 +2,13 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — Catálogo: fontes no repositório (build do CI quebrava no next/font/google)
+
+- **Arquivos modificados:**
+  - Catálogo: `almotos-catalog/src/app/layout.tsx`, `almotos-catalog/src/app/fonts/{dm-sans-latin,syne-latin}.woff2`.
+  - Raiz: `docs/ai/CHANGELOG.md`.
+- **Por que:** o `vercel build` no GitHub Actions falhou com `TypeError: Cannot read properties of null (reading '1')` no loader do `next/font/google`. O Next 14.2 baixa as fontes do Google no build e espera URL terminada em `.woff2`; às vezes o Google responde ao runner com URL sem extensão. Agora DM Sans e Syne (subset latin, variáveis, mesmos pesos) ficam versionadas e carregam por `next/font/local`, sem rede no build. Build de produção local ok (20 páginas).
+
 ## 2026-12-04 — Catálogo: busca tolerante, topo do estoque compacto e card com a foto em cima
 
 - **Arquivos modificados:**
