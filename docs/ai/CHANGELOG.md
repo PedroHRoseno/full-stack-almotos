@@ -2,6 +2,20 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-04 — Catálogo: busca tolerante, topo do estoque compacto e card com a foto em cima
+
+- **Arquivos modificados:**
+  - Catálogo: `almotos-catalog/src/lib/{search,vehicle}.ts`, `almotos-catalog/src/components/{search-box,catalog-page,catalog-hero,brand-filter,vehicle-card,vehicle-card-skeleton,promo-price}.tsx`, `almotos-catalog/src/components/landing/{hero-section,landing-page,landing-search}.tsx`, `almotos-catalog/src/app/page.tsx`.
+  - Raiz: `docs/ai/CHANGELOG.md`.
+- **Por que:**
+  - **Busca:** procurava a frase inteira como um trecho de "marca modelo ano", então "bros 2025" não achava a Bros 2025 (o modelo é "NXR 160 BROS FLEX") e qualquer erro de digitação zerava o resultado. Agora a busca (`lib/search.ts`) é por palavra, aceita erro de digitação (mesma primeira letra, nunca em números), apelidos (bros↔nxr, titan/fan↔cg, lander, crosser…) e ano aproximado, e filtra na hora. Na home, sugestões com foto e preço enquanto digita.
+  - **Sem resultado:** em vez de beco sem saída, "Não temos X agora" com botão "Me avise quando chegar" (WhatsApp com a busca) e motos parecidas (PCX → scooters). Atalhos: 0 km, Abaixo da FIPE, Em promoção, Até R$ 10/20 mil.
+  - **Topo do estoque:** o título ocupava a primeira tela; virou uma faixa curta, com busca e filtros fixos sob o cabeçalho.
+  - **Fotos:** o card era retrato (4:5) com texto sobre a metade de baixo da foto, e as fotos de moto cortavam. Agora foto 4:3 em cima e informações embaixo; foto em pé ou muito larga aparece inteira sobre uma cópia desfocada.
+  - **Marcas:** "NEW E BIKE" e "NEW E-BIKE" viravam dois filtros; agora são agrupadas ignorando espaço e hífen. O cadastro ainda tem as duas grafias.
+  - **Fora do escopo:** ponto de foco por foto escolhido no painel (precisa de backend e painel).
+  - **Validação:** `tsc` e eslint limpos. Conferido no navegador com uma cópia local das 11 motos públicas do site, em desktop e celular.
+
 ## 2026-11-25 — Catálogo: cartão em até 21x (era 18x)
 
 - **Arquivos modificados:**
