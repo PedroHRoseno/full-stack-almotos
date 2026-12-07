@@ -2,6 +2,14 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-07 — Consultor Yuki: dúvidas do sistema e dúvidas gerais
+
+- **Arquivos modificados:**
+  - `almotos-ai`: `src/internal/system-prompt.ts`, `src/internal/system-knowledge.ts` (novo, manual do sistema), `evals/{copiloto.jsonl,run-evals.ts}` (categoria `general`, 5 casos).
+  - Painel: `src/components/copilot/yuki-intro.tsx`, `src/lib/copilot.ts`, `src/app/guia/page.tsx`. Mobile: `src/components/copilot/intro.tsx`, `src/copilot/types.ts` (sai no próximo APK).
+- **Por que:** o Yuki é interno (painel e app), então não precisa recusar tudo que não for número da loja. Agora ele explica como usar o sistema (manual embutido no prompt, tirado do `SISTEMA_ALMOTOS_ATUAL.md` e do `/guia`) e responde assuntos gerais: documentação de moto, financiamento, mecânica, anúncios e atendimento. A regra "todo número vem de ferramenta" vale só para números da loja; lei, taxa e prazo vêm com aviso de orientação geral. Continua sem alterar dados, sem PII e sem detalhes de infraestrutura. Ao mudar uma tela ou regra, atualize também o `system-knowledge.ts`.
+- **Validação:** `almotos-ai` `tsc` limpo e `vitest` 31 passando; painel `tsc`/`eslint` limpos; mobile `tsc` limpo e `jest` 22 passando. A avaliação com modelo real (`npm run eval`) não rodou: precisa do QA e da chave da OpenAI.
+
 ## 2026-12-04 — App mobile 0.3.0: Consultor Yuki, login salvo, atualização automática e nova ficha da moto
 
 - **Arquivos modificados:**
