@@ -701,12 +701,22 @@ A UI de vendas **não** edita venda (embora exista `PUT /sales/{id}` para preço
 - Entrada entra no estoque; saída é vendida.
 - `diferenca_valor` entra no lucro bruto com sinal.
 - Cancelar reverte a saída para `DISPONIVEL`. UI lista/cancela; sem busca textual.
+- **Saída consignada (`THIRD_PARTY`, migração 020):** a troca guarda dono, contato do repasse, `payout_amount` (repasse total, padrão = repasse combinado; o operador pode somar uma parte do lucro, com atalho 50%/100%), `store_profit` = preço da saída − repasse e `incoming_destination`:
+  - `STORE`: a moto que entra fica com a loja (`OWN`, custo = avaliação). O repasse inteiro sai em dinheiro.
+  - `OWNER`: a moto que entra fica consignada no nome de quem recebe o repasse (`agreed_payout` = avaliação) e abate do repasse. Só a sobra (`payout_cash_amount` = repasse − avaliação) sai em dinheiro. Se a avaliação passar do repasse, a troca é recusada.
+  - A parte em dinheiro vira saída `CONSIGNMENT_PAYOUT` com `source_exchange_id` (estornada ao cancelar/excluir, refeita ao editar). Nos relatórios a troca conta `diferenca_valor − payout_cash_amount`, e o repasse entra em "repasses" e no total do contato.
+
+### 6.5.1 Moto sem placa
+
+- Qualquer moto pode ficar sem placa (trilha, competição, elétrica, 0 km aguardando emplacamento): no cadastro, marque "Moto sem placa". Não depende do combustível.
+- O SoR gera `internal_code` (`SP-0001`, `SP-0002`…) para toda moto sem placa (migração 020 preenche as antigas). O código aparece no lugar da placa nas listas, ficha, venda, troca e app, e `GET /vehicles/{SP-0001}` acha a moto. A busca do estoque também casa código e chassi.
+- NF-e: sem placa, o RENAVAM não é exigido (sai "RENAVAM: NAO POSSUI"); se for informado, precisa ser válido.
 
 ### 6.6 Caixa e fórmulas financeiras
 
 **Lucro estoque próprio** = soma vendas `OWN` − soma compras (ativas).
 
-**Lucro bruto** = lucro próprio + soma `store_profit` de vendas `THIRD_PARTY` + soma `diferenca_valor` das trocas − custos de veículos.
+**Lucro bruto** = lucro próprio + soma `store_profit` de vendas `THIRD_PARTY` + soma (`diferenca_valor` − `payout_cash_amount`) das trocas − custos de veículos.
 
 **Despesas operacionais (dashboard)** = saídas de caixa ativas nas categorias OPERACIONAL, ADMINISTRATIVO, MARKETING, INFRAESTRUTURA.
 

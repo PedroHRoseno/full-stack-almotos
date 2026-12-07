@@ -2,6 +2,19 @@
 
 Memória contínua do agente (ADR-005). Entradas em ordem inversa (mais recente primeiro).
 
+## 2026-12-07 — Troca de moto consignada e moto sem placa com código interno
+
+- **Arquivos modificados:**
+  - Backend: `alembic/versions/020_consigned_exchange_internal_code.py` (novo), `src/almotos_backend/{models/commerce,models/vehicle,models/enums,schemas/commerce,schemas/vehicle,schemas/finance,schemas/receivable}.py`, `services/{exchanges,vehicles,sales,purchases,reports,partners,receivables}.py`, `services/fiscal/nfe_payload.py`, `tests/test_consigned_exchange.py` (novo), `tests/{test_vehicles_update,test_nfe_payload}.py`.
+  - Painel: `src/components/forms/{form-troca,form-veiculo,form-compra}.tsx`, `src/app/trocas/page.tsx`, `src/lib/{vehicle-ref,api}.ts`, `src/lib/validations/schemas.ts`, `src/types/index.ts`, telas que mostram placa (vendas, compras, contatos, relatórios, receber, motos, documentos).
+  - Mobile: `app/operacoes/troca.tsx`, `app/veiculo/novo.tsx`, `app/veiculo/[ref]/index.tsx`, `app/(tabs)/estoque.tsx`, `src/contracts/{vehicle-ref,types}.ts`, `src/components/{vehicle-card,pickers/index}.tsx`, `src/lib/pdf.ts` (sai no próximo APK).
+  - `almotos-ai`: `src/internal/system-knowledge.ts`. Docs: `SISTEMA_ALMOTOS_ATUAL.md` (6.5, 6.5.1, 6.6).
+- **Por que:**
+  - **Troca de consignada:** a troca ignorava que a moto de saída era de terceiro: não registrava repasse nem lucro, e a moto do cliente sempre virava da loja. Agora segue a venda de consignada: repasse total (combinado + parte do lucro, se houver), lucro da loja = preço − repasse e destino da moto que entra (loja ou dono, consignada). Só a parte em dinheiro vira saída `CONSIGNMENT_PAYOUT` ligada à troca. Exemplo: CB a R$ 15 mil, repasse combinado R$ 13 mil + 50% do lucro = R$ 14 mil, Factor avaliada em R$ 9 mil fica com o dono → R$ 5 mil em dinheiro ao dono, R$ 1 mil de lucro da loja.
+  - **Moto sem placa:** só elétrica parecia poder ficar sem placa, e a moto aparecia como "Sem placa" em todo lugar (CRF cadastrada como elétrica). Agora é um seletor no cadastro, o SoR gera `internal_code` (SP-0001) e o código substitui a placa nas telas e na busca. Na NF-e, RENAVAM deixa de ser obrigatório sem placa.
+  - **Correção junto:** o painel quebrava ao ler a resposta vazia do `POST /exchanges` (201 sem corpo via proxy): a troca era salva, mas a tela mostrava erro.
+- **Validação:** `pytest` 296 passando (6 novos); painel `tsc`/`eslint` limpos; mobile `tsc` limpo, `jest` 22 passando. Testado no painel com QA local: troca da CB consignada com 50% do lucro e Factor ficando com o dono gravou repasse R$ 14 mil, R$ 5 mil em dinheiro e lucro R$ 1 mil; o seletor "Moto sem placa" mostra o código. A migração 020 não rodou num Postgres (o QA usa SQLite com `create_all`). O app não foi aberto num aparelho.
+
 ## 2026-12-07 — Consultor Yuki: dúvidas do sistema e dúvidas gerais
 
 - **Arquivos modificados:**
